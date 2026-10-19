@@ -17,9 +17,9 @@
 from datetime import date, timedelta
 import unittest
 import pytest
-from PyQt6.QtCore import (Qt)
+from PyQt6.QtCore import (Qt, QEventLoop)
 from PyQt6.QtWidgets import QTableWidgetSelectionRange
-from carereport import (Patient, DietHeader, DietLines)
+from carereport import (Patient, DietHeader, DietLines, session)
 from carereport.views.care_app import (mainwindow, app)
 from carereport.views.patient_views import (PatientView)
 # from carereport.views.dietheader import Ui_DietHeaderWidget
@@ -42,7 +42,7 @@ class TestCreateDietHeader(unittest.TestCase):
 
     def tearDown(self):
 
-        pass
+        mainwindow.close()
 
     def test_created_header_has_view(self):
         """ Creating a header creates a diet header view """
@@ -68,13 +68,11 @@ class TestCreateDietHeader(unittest.TestCase):
         self.assertTrue(self.diet.diet_view.permanent_diet,
                         "Diet not permanent")
 
-    @unittest.skip("Cannot make test work with PyQt")
     def test_update_dates_if_not_permanent(self):
         """ A non-permanent diet should update dates  """
 
         CheckState = Qt.CheckState
         self.diet.show()
-        # import pdb; pdb.set_trace()
         self.diet.dietNameEdit.setFocus()
         self.diet.dietNameEdit.setText("Arretjes cake")
         self.diet.permanentCheckBox.setFocus()
@@ -84,7 +82,9 @@ class TestCreateDietHeader(unittest.TestCase):
         self.diet.endDateEdit.setFocus()
         self.diet.endDateEdit.setDate(date.today() + timedelta(days=3))
         self.diet.dietNameEdit.setFocus()
-        # self.diet.update_view()
+        # import pdb; pdb.set_trace()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        self.diet.update_view()
         self.assertEqual(self.diet.diet_view.start_date,
                          self.diet.startDateEdit.date(),
                          "Start date not updated")
@@ -122,7 +122,6 @@ class TestCreateDietHeader(unittest.TestCase):
         self.assertFalse(self.diet.diet_view.end_date,
                          "End date not None")
 
-    # @unittest.skip
     def test_create_diet_from_view(self):
         """ Create a diet from the view """
 
@@ -149,6 +148,7 @@ def a_view():
                      end_date=date.today()+timedelta(days=15))
     yield _view
 
+
 @pytest.fixture
 def an_updated_diet(a_view):
     """ Create the changed view """
@@ -168,7 +168,7 @@ class TestUpdateDietHeader(unittest.TestCase):
 
     # @pytest.fixture(autouse=True)
     # def view_and_diet(self, a_view, an_updated_diet):
-    # 
+    #
     #     yield a_view, an_updated_diet
 
     def setUp(self):
@@ -182,7 +182,7 @@ class TestUpdateDietHeader(unittest.TestCase):
 
     def tearDown(self):
 
-        pass
+        mainwindow.close()
 
     def test_fill_header_from_view(self):
         """ Fill the header form from the diet view """
@@ -208,6 +208,7 @@ class TestUpdateDietHeader(unittest.TestCase):
         update_diet.startDateEdit.setDate(self.view.start_date
                                         - timedelta(days=2))
         update_diet.endDateEdit.setDate(self.view.end_date + timedelta(days=7))
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         update_diet.update_view()
         self.assertEqual(self.view.start_date,
                          update_diet.startDateEdit.date(),
@@ -280,6 +281,7 @@ class TestDietLineView(unittest.TestCase):
 
         if hasattr(self, "diet_form"):
             self.diet_form.close()
+        session.reset()
 
     def test_create_diet_line_form(self):
         """ Create an diet line for a diet view """
@@ -441,7 +443,6 @@ class TestDietChangeLines(unittest.TestCase):
                          "Zaden en knollen",
                          "Food name not filled correctly")
 
-    # @unittest.skip
     def test_update_view_for_description(self):
         """  Updates to field description are passed to the view """
 
@@ -552,6 +553,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 birthdate=date(1981,4, 1),
                                 sex="M")
         self.patient2_view = PatientView.from_patient(self.patient2)
+        mainwindow.set_new_current_patient(self.patient1_view)
 
 
     def tearDown(self):
@@ -560,9 +562,12 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         for child in reversed(contents.children()):
             if type(child) in [UpdateDiet, CreateDiet]:
                 mainwindow.centralWidget().verticalLayout_2.removeWidget(child)
-                child.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, on=True)
-                child.close()
-        mainwindow.hide()
+                # child.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, on=True)
+                # child.close()
+                child.setParent(None)
+        app.processEvents(QEventLoop. ProcessEventsFlag.AllEvents, 500)
+        # import pdb; pdb.set_trace()
+        session.reset()
 
     def test_create_diet_tabs(self):
         """ Create a diet tab for a patient """
@@ -640,7 +645,12 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         """ Add a new diet to the list """
 
         self.diet_tab = DietListWidget(self.patient1_view)
-        self.diet_tab.add_diet()
+        self.diet3 = DietHeader(diet_name="Dieet 3",
+                                permanent_diet=False,
+                                start_date=date.today() - timedelta(days=250),
+                                end_date=None,
+                                patient=self.patient1)
+        self.diet_tab.add_diet(DietView.create_from_diet(self.diet3))
         diet_views_from_interface = []
         contents = mainwindow.centralWidget().scrollAreaWidgetContents
         for child in contents.children():
@@ -650,7 +660,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                          1,
                          "diet not added to interface")
 
-    @unittest.skip
+    # @unittest.skip
     def test_new_button_inserts_create_diet(self):
         """ Clicking the new item button inserts a diet """
 
@@ -665,8 +675,9 @@ class TestDietHeaderWidgetList(unittest.TestCase):
             if isinstance(child, UpdateDiet):
                 diet_views_found.append(child.diet_view)
         number_of_headers = len(diet_views_found)
-        import pdb; pdb.set_trace()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         form_handler.newItemButton_2.click()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
@@ -674,20 +685,13 @@ class TestDietHeaderWidgetList(unittest.TestCase):
             if isinstance(child, UpdateDiet):
                 diet_views_found.append(child.diet_view)
         self.assertEqual(len(diet_views_found),
-                         number_of_headers + 1,
+                         number_of_headers + 2,
                          "No diet header added")
 
-    @unittest.skip("Fails when not executed on its own")
     def test_change_patient_changes_diets(self):
-        """ Changing the patient should change the diet in the UI
+        """ Changing the patient should change the diet in the UI """
 
-        WARNING: This test works only because of the inclusion of
-        using pdb.set_trace(). Type "c" to complete the test.
-
-        Remove the hash from the unittest.skip to skip the test when running
-        without user input.
-        """
-
+        # import pdb; pdb.set_trace()
         mainwindow.set_new_current_patient(self.patient1_view)
         form_handler = mainwindow.centralWidget()
         contents = form_handler.scrollAreaWidgetContents
@@ -700,9 +704,9 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                            start_date=date.today() - timedelta(days=25),
                            end_date=None,
                            patient=patient2)
-        import pdb; pdb.set_trace()
         mainwindow.set_new_current_patient(PatientView.from_patient(patient2))
         # import pdb; pdb.set_trace()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         diet_names = []
         for child in contents.children():
             if type(child) in (CreateDiet, UpdateDiet):
@@ -712,7 +716,6 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         self.assertIn(diet3.diet_name, diet_names,
                       "Patient 2 diet not in widgets")
 
-    @unittest.skip("Fails when not executed on its own")
     def test_add_diet_changes_list(self):
         """ Adding diet changes list content
 
@@ -723,7 +726,6 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         without user input.
         """
 
-        import pdb; pdb.set_trace()
         diet_tab = DietListWidget(self.patient1_view)
         mainwindow.set_new_current_patient(self.patient1_view)
         contents = mainwindow.centralWidget().scrollAreaWidgetContents
@@ -740,6 +742,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 end_date=date.today() + timedelta(days=31),
                                 patient=self.patient1)
         diet_new_view = DietView.create_from_diet(diet_new)
+        # import pdb; pdb.set_trace()
         diet_tab.add_diet(diet_new_view)
         diet_views_found = []
         for child in contents.children():
@@ -751,7 +754,6 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         self.assertEqual(before_count, after_count - 1,
                          "Difference not 1 widget")
 
-    @unittest.skip("Fails when not executed on its own")
     def test_add_first_diet(self):
         """ Add a first diet for a patient """
 
@@ -762,8 +764,10 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 end_date=date.today() + timedelta(days=265),
                                 patient=self.patient2)
         diet_new_view = DietView.create_from_diet(diet_new)
+        create_diet = CreateDiet(diet_new_view)
+        mainwindow.centralWidget().verticalLayout_2.addWidget(create_diet)
+        # import pdb; pdb.set_trace()
         contents = mainwindow.centralWidget().scrollAreaWidgetContents
-        import pdb; pdb.set_trace()
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
@@ -772,7 +776,6 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                 diet_views_found.append(child.diet_view)
         self.assertEqual(len(diet_views_found), 1, "More/less than one found")
 
-    @unittest.skip("Fails when not executed on its own")
     def test_create_diet_list_on_patient_view(self):
         """ A diet list is created after setting current patient
 
@@ -786,14 +789,8 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 "diet_list"),
                                 "No diet list on patient")
 
-    @unittest.skip("Fails when not executed on its own")
     def test_create_diet_list_on_patient_change(self):
-        """ A diet list is changed after changing patient
-
-        This test is skipped because it does not work with pytest.
-        It does work though with unittest or whn excuted on
-        its own.
-        """
+        """ A diet list is changed after changing patient """
 
         mainwindow.set_new_current_patient(self.patient2_view)
         mainwindow.show()

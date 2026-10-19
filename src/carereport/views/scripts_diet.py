@@ -22,9 +22,11 @@ enables creation and maintenance of diets and rules within a diet.
 """
 import sys
 from datetime import date
+from pprint import pprint
 from PyQt6.QtWidgets import (QWidget, QDialog, QTableWidgetItem,
                              QTableWidgetSelectionRange, QSizePolicy)
-from carereport import (app, new_current_patient_emitter)
+from carereport import (app, new_current_patient_emitter,
+                        DietHeader)
 # from .patient_views import PatientView
 from .diet_views import DietView, DietLineView
 from .dietline import Ui_dietLineDialog
@@ -101,8 +103,9 @@ class CreateDiet(_DietChanges):
             self.diet_view.patient = diet_view.patient
         self.setupUi(self)
         save_button = mainwindow.centralWidget().saveDataButton
-        save_button.disconnect()
-        save_button.clicked.connect(self.update_view)
+        if hasattr(self, "saved_connect"):
+            save_button.disconnect(self.saved_connect)
+        self.saved_connect = save_button.clicked.connect(self.update_view)
         self.set_header_widget()
 
     def update_diet(self):
@@ -139,8 +142,9 @@ class UpdateDiet(_DietChanges):
         self.sizePolicy.setVerticalPolicy(QSizePolicy.Policy.Fixed)
         self.sizePolicy.setHorizontalPolicy(QSizePolicy.Policy.Expanding)
         save_button = mainwindow.centralWidget().saveDataButton
-        save_button.disconnect()
-        save_button.clicked.connect(self.update_view)
+        if hasattr(self, "saved_connect"):
+            save_button.disconnect(self.saved_connect)
+        self.saved_connect = save_button.clicked.connect(self.update_view)
         self.changeLinesButton.clicked.connect(self.show_lines_dialog)
         self.set_header_widget()
 
@@ -311,8 +315,22 @@ class DietListWidget():
     def __init__(self, patient_view):
 
         super().__init__()
+        self.connections = []
         diet_tab = mainwindow.centralWidget()
+        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        children_list = contents.children()
+        if children_list is None:
+            children_list = []
+        # import pdb; pdb.set_trace()
+        children_list.reverse()
+        for child in children_list:
+            if (isinstance(child, CreateDiet)
+                or isinstance(child, UpdateDiet)):
+                mainwindow.centralWidget().verticalLayout_2.removeWidget(child)
+                child.destroy(destroyWindow=True)
+                child.setParent(None)
         if patient_view.patient:
+            # pprint(patient_view)
             for diet in patient_view.patient.diets:
                 diet_view = DietView.create_from_diet(diet)
                 update_diet = UpdateDiet(diet_view)
@@ -323,10 +341,8 @@ class DietListWidget():
                     if child.objectName() == "addDietButton":
                         child.hide()
                 diet_tab.verticalLayout_2.addWidget(update_diet)
-        diet_tab.newItemButton_2.clicked.connect(self.add_diet)
-        # new_current_patient_emitter.newCurrentPatient.connect(
-        #     self.change_patient_view)
-        mainwindow.actionNieuw_Dieet.triggered.connect(self.add_diet)
+        self.connections.append(diet_tab.newItemButton_2.clicked.connect(self.add_diet))
+        self.connections.append(mainwindow.actionNieuw_Dieet.triggered.connect(self.add_diet))
 
     def add_diet(self, diet_view=None):
         """ Create a new diet for the list """
@@ -334,7 +350,13 @@ class DietListWidget():
         if diet_view:
             self.diet_view = diet_view
         else:
-            self.diet_view = DietView()
+            self.newdiet = DietHeader(diet_name="",
+                                    permanent_diet=False,
+                                    start_date=date.today(),
+                                    end_date=None,
+                                    patient=app.current_patient_view.patient)
+            self.diet_view = DietView.create_from_diet(self.newdiet)
+            # raise ValueError("Cannot create diet without view")
         create_diet = CreateDiet(self.diet_view)
         contents = mainwindow.centralWidget().scrollAreaWidgetContents
         for child in contents.children():

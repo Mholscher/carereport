@@ -336,9 +336,9 @@ class NewIntake():
 class NewSearch():
     """ Search for a patient which exists. 
 
-    A new intake allows you to search for a patient and if
+    A new search allows you to search for a patient but also, if
     unknown, create it. This only finds patients that previously
-    went through the intake porcess.
+    went through the intake process.
     """
 
     def __init__(self):
@@ -393,8 +393,7 @@ class FindCreateChangePatient(object):
         mainwindow.find_or_create_patient = None
 
 
-# new_intake = NewIntake()
-# new_search = NewSearch()
+new_search = NewSearch()
 new_current_patient_emitter = NewCurrentPatientEmitter()
 mainwindow.newCurrentPatient = new_current_patient_emitter.newCurrentPatient
 
