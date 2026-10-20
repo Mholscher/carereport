@@ -2,7 +2,7 @@ alabaster==1.0.0
 Babel==2.15.0
 blessed==1.20.0
 bpython==0.24
-certifi==2024.7.4
+certifi==2026.10.19
 charset-normalizer==3.3.2
 curtsies==0.4.2
 cwcwidth==0.1.9
