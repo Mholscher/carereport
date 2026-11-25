@@ -109,6 +109,7 @@ class CareAppWindow(QMainWindow, Ui_MainWindow):
         loc = QLocale()
         self.main_form.birthdateedit.setText(loc.toString(born,
                                              loc.FormatType.ShortFormat))
+
     def intake_patient(self, patient_view):
         """ Start processsing an intake for a new patient """
 

@@ -42,7 +42,7 @@
    </property>
    <layout class="QGridLayout" name="dietHeaderGrid" rowstretch="0,0,0,0,0,0,0">
     <property name="sizeConstraint">
-     <enum>QLayout::SetDefaultConstraint</enum>
+     <enum>QLayout::SizeConstraint::SetDefaultConstraint</enum>
     </property>
     <property name="bottomMargin">
      <number>6</number>
@@ -128,10 +128,17 @@
         <hour>3</hour>
         <minute>0</minute>
         <second>0</second>
-        <year>1901</year>
+        <year>1900</year>
         <month>1</month>
         <day>1</day>
        </datetime>
+      </property>
+      <property name="date">
+       <date>
+        <year>1900</year>
+        <month>1</month>
+        <day>1</day>
+       </date>
       </property>
      </widget>
     </item>
@@ -145,23 +152,30 @@
       </property>
       <property name="dateTime">
        <datetime>
-        <hour>20</hour>
+        <hour>19</hour>
         <minute>0</minute>
         <second>0</second>
         <year>9999</year>
         <month>12</month>
-        <day>30</day>
+        <day>31</day>
        </datetime>
+      </property>
+      <property name="date">
+       <date>
+        <year>9999</year>
+        <month>12</month>
+        <day>31</day>
+       </date>
       </property>
      </widget>
     </item>
     <item row="2" column="0">
      <spacer name="horizontalSpacer_4">
       <property name="orientation">
-       <enum>Qt::Horizontal</enum>
+       <enum>Qt::Orientation::Horizontal</enum>
       </property>
       <property name="sizeType">
-       <enum>QSizePolicy::MinimumExpanding</enum>
+       <enum>QSizePolicy::Policy::MinimumExpanding</enum>
       </property>
       <property name="sizeHint" stdset="0">
        <size>
@@ -196,7 +210,7 @@
        <string>Naam dieet</string>
       </property>
       <property name="alignment">
-       <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+       <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
       </property>
      </widget>
     </item>
@@ -213,10 +227,10 @@
     <item row="2" column="6">
      <spacer name="horizontalSpacer_5">
       <property name="orientation">
-       <enum>Qt::Horizontal</enum>
+       <enum>Qt::Orientation::Horizontal</enum>
       </property>
       <property name="sizeType">
-       <enum>QSizePolicy::MinimumExpanding</enum>
+       <enum>QSizePolicy::Policy::MinimumExpanding</enum>
       </property>
       <property name="sizeHint" stdset="0">
        <size>

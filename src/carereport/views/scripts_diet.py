@@ -16,13 +16,13 @@
 #    along with carereport.  If not, see <http://www.gnu.org/licenses/>.
 """ This module contains the script(s) to handle the user interface for diets.
 
-The diets are input through two input widgets that ar switching between each
+The diets are input through two input widgets that are switching between each
 other. One holds a list of diets (the headers that is) and the other one
 enables creation and maintenance of diets and rules within a diet.
 """
 import sys
 from datetime import date
-from pprint import pprint
+# from pprint import pprint
 from PyQt6.QtWidgets import (QWidget, QDialog, QTableWidgetItem,
                              QTableWidgetSelectionRange, QSizePolicy)
 from carereport import (app, new_current_patient_emitter,
@@ -115,6 +115,11 @@ class CreateDiet(_DietChanges):
         """
 
         self.update_view()
+        if ((self.diet_view.diet_name == "")
+            and (self.diet_view.permanent_diet is False)
+            and (self.diet_view.start_date == date(1900, 1, 1))
+            and (self.diet_view.end_date is None)):
+                return
         self.diet_view.to_diet()
 
 
@@ -132,7 +137,10 @@ class UpdateDiet(_DietChanges):
         # Fill the diet header
         self.dietNameEdit.setText(diet_view.diet_name)
         self.permanentCheckBox.setChecked(diet_view.permanent_diet)
-        self.startDateEdit.setDate(diet_view.start_date)
+        if diet_view.start_date:
+            self.startDateEdit.setDate(diet_view.start_date)
+        else:
+            self.startDateEdit.setDate(date(1900, 1, 1))
         if diet_view.end_date:
             self.endDateEdit.setDate(diet_view.end_date)
         else:
@@ -153,25 +161,6 @@ class UpdateDiet(_DietChanges):
 
         self.update_view()
         self.diet_view.update_diet()
-
-    def update_view(self):
-        """ Update the view with changes from the window """
-
-        view = self.diet_view
-        if view.diet_name != self.dietNameEdit.text():
-            view.diet_name = self.dietNameEdit.text()
-        if view.permanent_diet != self.permanentCheckBox.isChecked():
-            view.permanent_diet = self.permanentCheckBox.isChecked()
-        if not view.permanent_diet:
-            if view.start_date != self.startDateEdit.date():
-                view.start_date = self.startDateEdit.date()
-            if view.end_date != self.endDateEdit.date():
-                if self.endDateEdit.date() == date(9999, 12, 31):
-                    view.end_date = None
-                else:
-                    view.end_date = self.endDateEdit.date()
-            if self.diet_view.start_date and self.diet_view.end_date:
-                self.diet_view.check_diet_dates()
 
     def show_lines_dialog(self):
         """ Show the dialog for editing diet lines  (rules) """
@@ -300,8 +289,8 @@ class DietListMaintainer():
     def change_patient_view(self, new_patient_view):
         """ Create the view list for the new patient """
 
-        diet_list = DietListWidget(new_patient_view)
-        new_patient_view.diet_list = diet_list
+        self.diet_list = DietListWidget(new_patient_view)
+        new_patient_view.diet_list = self.diet_list
 
 
 class DietListWidget():
@@ -315,34 +304,29 @@ class DietListWidget():
     def __init__(self, patient_view):
 
         super().__init__()
-        self.connections = []
         diet_tab = mainwindow.centralWidget()
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         children_list = contents.children()
         if children_list is None:
             children_list = []
         # import pdb; pdb.set_trace()
         children_list.reverse()
         for child in children_list:
-            if (isinstance(child, CreateDiet)
-                or isinstance(child, UpdateDiet)):
-                mainwindow.centralWidget().verticalLayout_2.removeWidget(child)
-                child.destroy(destroyWindow=True)
-                child.setParent(None)
+            if not isinstance(child, QWidget):
+                continue
+            mainwindow.centralWidget().verticalLayout_2.removeWidget(child)
+            child.destroy(destroyWindow=True)
+            child.setParent(None)
         if patient_view.patient:
             # pprint(patient_view)
             for diet in patient_view.patient.diets:
                 diet_view = DietView.create_from_diet(diet)
                 update_diet = UpdateDiet(diet_view)
-                contents = mainwindow.centralWidget().scrollAreaWidgetContents
-                for child in contents.children():
-                    if child.objectName() == "noDietLabel":
-                        child.hide()
-                    if child.objectName() == "addDietButton":
-                        child.hide()
+                diet_tab.add1stDietButton.hide()
+                diet_tab.noDietLabel.hide()
                 diet_tab.verticalLayout_2.addWidget(update_diet)
-        self.connections.append(diet_tab.newItemButton_2.clicked.connect(self.add_diet))
-        self.connections.append(mainwindow.actionNieuw_Dieet.triggered.connect(self.add_diet))
+        self.connect_add = diet_tab.newItemButton_2.clicked.connect(
+            self.add_diet)
 
     def add_diet(self, diet_view=None):
         """ Create a new diet for the list """
@@ -350,28 +334,33 @@ class DietListWidget():
         if diet_view:
             self.diet_view = diet_view
         else:
-            self.newdiet = DietHeader(diet_name="",
-                                    permanent_diet=False,
-                                    start_date=date.today(),
-                                    end_date=None,
-                                    patient=app.current_patient_view.patient)
-            self.diet_view = DietView.create_from_diet(self.newdiet)
+            self.diet_view = DietView(patient =
+                                      app.current_patient_view)
             # raise ValueError("Cannot create diet without view")
+
         create_diet = CreateDiet(self.diet_view)
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
-        for child in contents.children():
-            if child.objectName() == "noDietLabel":
-                child.hide()
-            if child.objectName() == "addDietButton":
-                child.hide()
         diet_tab = mainwindow.centralWidget()
+        diet_tab.noDietLabel.hide()
+        diet_tab.add1stDietButton.hide()
+        # import pdb; pdb.set_trace()
         diet_tab.verticalLayout_2.addWidget(create_diet)
         create_diet.show()
+        # print(diet_tab.dietScrollWidgetContents.children())
+
+    def update_diets(self):
+        """ Update all diets in this list with new data """
+
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
+        for child in contents.children():
+            if (isinstance(child, UpdateDiet)
+                    or isinstance(child, CreateDiet)):
+                child.update_diet()
+        return
 
     def get_diet(self, diet_name):
         """ Return the diet with name diet_name """
 
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         for child in reversed([child for child in contents.children()
                               if (isinstance(child, CreateDiet)
                               or isinstance(child, UpdateDiet))]):

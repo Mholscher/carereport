@@ -12,7 +12,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         MainWindow.setObjectName("MainWindow")
-        MainWindow.resize(800, 600)
+        MainWindow.resize(816, 600)
         self.centralwidget = QtWidgets.QWidget(parent=MainWindow)
         sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         sizePolicy.setHorizontalStretch(1)
@@ -22,7 +22,7 @@ class Ui_MainWindow(object):
         self.centralwidget.setObjectName("centralwidget")
         MainWindow.setCentralWidget(self.centralwidget)
         self.menubar = QtWidgets.QMenuBar(parent=MainWindow)
-        self.menubar.setGeometry(QtCore.QRect(0, 0, 800, 30))
+        self.menubar.setGeometry(QtCore.QRect(0, 0, 816, 30))
         self.menubar.setObjectName("menubar")
         self.menu_Bestand = QtWidgets.QMenu(parent=self.menubar)
         self.menu_Bestand.setObjectName("menu_Bestand")
@@ -52,6 +52,7 @@ class Ui_MainWindow(object):
         self.actionBe_werk_geselecteerde = QtGui.QAction(parent=MainWindow)
         self.actionBe_werk_geselecteerde.setObjectName("actionBe_werk_geselecteerde")
         self.actionNieuw_Dieet = QtGui.QAction(parent=MainWindow)
+        self.actionNieuw_Dieet.setMenuRole(QtGui.QAction.MenuRole.ApplicationSpecificRole)
         self.actionNieuw_Dieet.setObjectName("actionNieuw_Dieet")
         self.menu_Bestand.addAction(self.actionAfsluiten)
         self.menuI_ntake.addAction(self.actionNieuw)

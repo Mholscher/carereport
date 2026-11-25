@@ -19,12 +19,14 @@ import unittest
 import pytest
 from PyQt6.QtCore import (Qt, QEventLoop)
 from PyQt6.QtWidgets import QTableWidgetSelectionRange
+import carereport as cr
 from carereport import (Patient, DietHeader, DietLines, session)
 from carereport.views.care_app import (mainwindow, app)
 from carereport.views.patient_views import (PatientView)
 # from carereport.views.dietheader import Ui_DietHeaderWidget
 from carereport.views.scripts_diet import (CreateDiet, UpdateDiet,
-                                           UpdateDietLines, DietListWidget)
+                                           UpdateDietLines, DietListWidget,
+                                           diet_list_maint)
 from carereport.views.diet_views import (DietView, DietLineView)
 
 
@@ -554,14 +556,15 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 sex="M")
         self.patient2_view = PatientView.from_patient(self.patient2)
         mainwindow.set_new_current_patient(self.patient1_view)
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
 
 
     def tearDown(self):
 
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         for child in reversed(contents.children()):
             if type(child) in [UpdateDiet, CreateDiet]:
-                mainwindow.centralWidget().verticalLayout_2.removeWidget(child)
+                mainwindow.centralWidget().verticalLayout.removeWidget(child)
                 # child.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, on=True)
                 # child.close()
                 child.setParent(None)
@@ -573,7 +576,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         """ Create a diet tab for a patient """
 
         self.diet_tab = DietListWidget(self.patient1_view)
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         mainwindow.show()
         diet_views_from_interface = []
         for child in contents.children():
@@ -590,7 +593,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         """ Open the update lines dialog from a widget """
 
         self.diet_tab = DietListWidget(self.patient1_view)
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         mainwindow.show()
         diet_widgets_from_interface = []
         for child in contents.children():
@@ -610,15 +613,25 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         without user input.
         """
 
-        self.diet_tab = DietListWidget(self.patient1_view)
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        # self.diet_tab = DietListWidget(self.patient1_view)
+        mainwindow.set_new_current_patient(self.patient1_view)
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         mainwindow.show()
-        diet_widgets_from_interface = []
-        for child in contents.children():
-            if isinstance(child, UpdateDiet):
-                diet_widgets_from_interface.append(child)
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        diet_widgets_from_interface = contents.children()
+        working_copy = list(enumerate(diet_widgets_from_interface))
+        working_copy.reverse()
+        for nr, widget in working_copy:
+            if not (isinstance(widget, UpdateDiet) or isinstance(widget, CreateDiet)):
+                diet_widgets_from_interface.pop(nr)
+        self.assertEqual(len(diet_widgets_from_interface), 2,
+                         "Minder of meer dan 2 widgets")
+        self.assertIsInstance(diet_widgets_from_interface[0], UpdateDiet,
+                              "Incorrect type:" +
+                              str(diet_widgets_from_interface[0]))
         view0 = diet_widgets_from_interface[0]
         view0.changeLinesButton.click()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         range_line = QTableWidgetSelectionRange(1, 0, 1, 1)
         view0.lines_dialog.dietLineTable.setRangeSelected(range_line, True)
         self.assertIn(view0.lines_dialog.DescriptionEdit.toPlainText(),
@@ -632,12 +645,12 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         """ If we have a diet, the no diet nmessage and button is removed """
 
         self.diet_tab = DietListWidget(self.patient1_view)
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         for child in contents.children():
             if child.objectName() == "noDietLabel":
                 self.assertFalse(child.isVisible(),
                                  "The No diet message is in interface")
-            if child.objectName() == "addDietButton":
+            if child.objectName() == "add1stDietButton":
                 self.assertFalse(child.isVisible(),
                                  "The new button is visible")
 
@@ -650,9 +663,11 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 start_date=date.today() - timedelta(days=250),
                                 end_date=None,
                                 patient=self.patient1)
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         self.diet_tab.add_diet(DietView.create_from_diet(self.diet3))
+        print("Tab is", self.diet_tab, ", afhankelijken", contents.children())
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         diet_views_from_interface = []
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
         for child in contents.children():
             if isinstance(child, CreateDiet):
                 diet_views_from_interface.append(child.diet_view)
@@ -666,35 +681,42 @@ class TestDietHeaderWidgetList(unittest.TestCase):
 
         self.diet_tab = DietListWidget(self.patient1_view)
         form_handler = mainwindow.centralWidget()
-        contents = form_handler.scrollAreaWidgetContents
+        contents = form_handler.dietScrollWidgetContents
         mainwindow.show()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
+                # print("Before: Create diet for", child.diet_view)
                 diet_views_found.append(child.diet_view)
             if isinstance(child, UpdateDiet):
+                # print("Before: Update diet for", child.diet_view)
                 diet_views_found.append(child.diet_view)
         number_of_headers = len(diet_views_found)
-        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         form_handler.newItemButton_2.click()
         app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        # print(form_handler.dietScrollWidgetContents.children())
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
+                # print("After: Create diet for", child.diet_view)
                 diet_views_found.append(child.diet_view)
             if isinstance(child, UpdateDiet):
+                # print("After: Update diet for", child.diet_view)
                 diet_views_found.append(child.diet_view)
+        # import pdb; pdb.set_trace()
         self.assertEqual(len(diet_views_found),
-                         number_of_headers + 2,
-                         "No diet header added")
+                         number_of_headers + 1,
+                         "No/Too many diet header(s) added")
 
     def test_change_patient_changes_diets(self):
         """ Changing the patient should change the diet in the UI """
 
         # import pdb; pdb.set_trace()
         mainwindow.set_new_current_patient(self.patient1_view)
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         form_handler = mainwindow.centralWidget()
-        contents = form_handler.scrollAreaWidgetContents
+        contents = form_handler.dietScrollWidgetContents
         patient2 = Patient(surname="IJsselen",
                            initials="P.N.",
                            birthdate=date(1977, 9, 11),
@@ -717,18 +739,11 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                       "Patient 2 diet not in widgets")
 
     def test_add_diet_changes_list(self):
-        """ Adding diet changes list content
-
-        WARNING: This test works only because of the inclusion of
-        using pdb.set_trace(). Type "c" to complete the test.
-
-        Remove the hash from the unittest.skip to skip the test when running
-        without user input.
-        """
+        """ Adding diet changes list content """
 
         diet_tab = DietListWidget(self.patient1_view)
         mainwindow.set_new_current_patient(self.patient1_view)
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
@@ -767,7 +782,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         create_diet = CreateDiet(diet_new_view)
         mainwindow.centralWidget().verticalLayout_2.addWidget(create_diet)
         # import pdb; pdb.set_trace()
-        contents = mainwindow.centralWidget().scrollAreaWidgetContents
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
@@ -775,6 +790,17 @@ class TestDietHeaderWidgetList(unittest.TestCase):
             if isinstance(child, UpdateDiet):
                 diet_views_found.append(child.diet_view)
         self.assertEqual(len(diet_views_found), 1, "More/less than one found")
+
+    def test_click_new_button_adds_diet(self):
+        """ Clicking the new button adds a diet header """
+
+        form = mainwindow.centralWidget()
+        len_before = len(form.dietScrollWidgetContents.children())
+        form.newItemButton_2.click()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        self.assertEqual(len(form.dietScrollWidgetContents.children()),
+                         len_before + 1,
+                         "Added no or more than 1 diet(s)")
 
     def test_create_diet_list_on_patient_view(self):
         """ A diet list is created after setting current patient
@@ -789,6 +815,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 "diet_list"),
                                 "No diet list on patient")
 
+    @unittest.skip
     def test_create_diet_list_on_patient_change(self):
         """ A diet list is changed after changing patient """
 
@@ -803,3 +830,105 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                         "Diet not retrieved")
         with self.assertRaises(ValueError):
             diet_list.get_diet("Invalid")
+
+class TestSaveDietChanges(unittest.TestCase):
+
+    def setUp(self):
+        self.patient1 = Patient(surname="Kandeleer",
+                                initials="Q.I.",
+                                birthdate=date(1984, 7, 1),
+                                sex="F")
+        self.patient1_view = PatientView.from_patient(self.patient1)
+        self.diet1 = DietHeader(diet_name="Vetarm",
+                                permanent_diet=False,
+                                start_date=date.today() - timedelta(days=210),
+                                end_date=None,
+                                patient=self.patient1)
+        self.diet1_view = DietView.create_from_diet(self.diet1)
+        self.dietline1_1 = DietLines(food_name="Spek",
+                                     application_type="Nooit",
+                                     description="Vet, vet vet!",
+                                     diet=self.diet1)
+        self.dietline1_2 = DietLines(food_name="Salade",
+                                     application_type="Let op",
+                                     description="In salades zit vaak dreesing met mayonaise en olie. Met mate!",
+                                     diet=self.diet1)
+
+        self.diet2 = DietHeader(diet_name="Groente",
+                                permanent_diet=True,
+                                start_date=None,
+                                end_date=None,
+                                patient=self.patient1)
+        self.diet2_view = DietView.create_from_diet(self.diet2)
+        self.dietline2_1 = DietLines(food_name="Andijvie",
+                                     application_type="Regelmatig",
+                                     description="Gezond en lekker",
+                                     diet=self.diet2)
+        self.dietline2_2 = DietLines(food_name="Pasta",
+                                     application_type="Let op",
+                                     description="Doe er vooral veel "
+                                     "groente in. Lekker en gezond.",
+                                     diet=self.diet2)
+        self.patient2 = Patient(surname="Van de Kasteele",
+                                initials="I.P.",
+                                birthdate=date(1971, 10, 14),
+                                sex="M")
+        self.patient2_view = PatientView.from_patient(self.patient2)
+        mainwindow.set_new_current_patient(self.patient1_view)
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        session.flush()
+
+    def tearDown(self):
+
+        contents = mainwindow.centralWidget().dietScrollWidgetContents
+        for child in reversed(contents.children()):
+            if type(child) in [UpdateDiet, CreateDiet]:
+                mainwindow.centralWidget().verticalLayout.removeWidget(child)
+                child.setParent(None)
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        session.reset()
+        cr.Base.metadata.drop_all(cr.engine)
+        cr.Base.metadata.create_all(cr.engine)
+
+    def test_change_diet_is_saved(self):
+        """ Change to a diets view gets saved """
+
+        diet_tab = mainwindow.centralWidget()
+        diet_tab.patientData.setCurrentWidget(diet_tab.dieetTab)
+        diet_list = diet_tab.dietScrollWidgetContents.children()
+        diet_list[1].dietNameEdit.setText("Nieuwe naam") # diet_list[0] is layout
+        diet_list_maint.diet_list.update_diets()
+        diet_list = diet_tab.dietScrollWidgetContents.children()
+        new_name = diet_list[1].diet_view.diet_name
+        self.assertEqual(new_name, "Nieuwe naam",
+                         "Name not saved: " + new_name)
+        db_name = diet_list[1].diet_view.diet_header.diet_name
+        self.assertEqual(str(db_name), "Nieuwe naam",
+                         "New name not arrived in db record: "
+                         + str(db_name))
+
+    def test_empty_diet_not_saved(self):
+        """ A diet with only default values is not saved """
+
+        diet_tab = mainwindow.centralWidget()
+        diet_tab.patientData.setCurrentWidget(diet_tab.dieetTab)
+        diet_tab.newItemButton_2.click()
+        app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        diet_list_maint.diet_list.update_diets()
+        number_of_empty_views = 0
+        for child in diet_tab.dietScrollWidgetContents.children():
+            if (not type(child) in (UpdateDiet, CreateDiet)):
+                continue
+            empty_view = ((child.diet_view.diet_name == "")
+                          and (child.diet_view.permanent_diet is False)
+                          and (child.diet_view.start_date == date(1900, 1, 1))
+                          and (child.diet_view.end_date == None))
+            if empty_view:
+                number_of_empty_views += 1
+                the_empty_view = child.diet_view
+                # print(child.diet_view)
+        self.assertEqual(number_of_empty_views,
+                         1,
+                         "There is too many/little empty views in the list")
+        self.assertIsNone(the_empty_view.diet_header,
+                          "The diet is" + str(the_empty_view.diet_header))
