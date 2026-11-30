@@ -326,7 +326,7 @@ class DietListWidget():
                 diet_tab.noDietLabel.hide()
                 diet_tab.verticalLayout_2.addWidget(update_diet)
         self.connect_add = diet_tab.newItemButton_2.clicked.connect(
-            self.add_diet)
+            self.add_diet_slot)
 
     def add_diet(self, diet_view=None):
         """ Create a new diet for the list """
@@ -342,10 +342,15 @@ class DietListWidget():
         diet_tab = mainwindow.centralWidget()
         diet_tab.noDietLabel.hide()
         diet_tab.add1stDietButton.hide()
-        # import pdb; pdb.set_trace()
         diet_tab.verticalLayout_2.addWidget(create_diet)
         create_diet.show()
         # print(diet_tab.dietScrollWidgetContents.children())
+        return
+
+    def add_diet_slot(self, checked):
+        """ The slot for a clicked/action event to add a diet """
+
+        self.add_diet()
 
     def update_diets(self):
         """ Update all diets in this list with new data """

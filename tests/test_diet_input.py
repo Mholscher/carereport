@@ -19,6 +19,7 @@ import unittest
 import pytest
 from PyQt6.QtCore import (Qt, QEventLoop)
 from PyQt6.QtWidgets import QTableWidgetSelectionRange
+from PyQt6.QtTest import QSignalSpy
 import carereport as cr
 from carereport import (Patient, DietHeader, DietLines, session)
 from carereport.views.care_app import (mainwindow, app)
@@ -558,7 +559,6 @@ class TestDietHeaderWidgetList(unittest.TestCase):
         mainwindow.set_new_current_patient(self.patient1_view)
         app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
 
-
     def tearDown(self):
 
         contents = mainwindow.centralWidget().dietScrollWidgetContents
@@ -665,7 +665,7 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                                 patient=self.patient1)
         contents = mainwindow.centralWidget().dietScrollWidgetContents
         self.diet_tab.add_diet(DietView.create_from_diet(self.diet3))
-        print("Tab is", self.diet_tab, ", afhankelijken", contents.children())
+        # print("Tab is", self.diet_tab, ", afhankelijken", contents.children())
         app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
         diet_views_from_interface = []
         for child in contents.children():
@@ -693,9 +693,11 @@ class TestDietHeaderWidgetList(unittest.TestCase):
                 # print("Before: Update diet for", child.diet_view)
                 diet_views_found.append(child.diet_view)
         number_of_headers = len(diet_views_found)
+        lookForClick = QSignalSpy(form_handler.newItemButton_2.clicked)
         form_handler.newItemButton_2.click()
+        # print("Before events:", form_handler.dietScrollWidgetContents.children())
         app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
-        # print(form_handler.dietScrollWidgetContents.children())
+        # print("After events:", form_handler.dietScrollWidgetContents.children())
         diet_views_found = []
         for child in contents.children():
             if isinstance(child, CreateDiet):
@@ -704,6 +706,8 @@ class TestDietHeaderWidgetList(unittest.TestCase):
             if isinstance(child, UpdateDiet):
                 # print("After: Update diet for", child.diet_view)
                 diet_views_found.append(child.diet_view)
+        print(lookForClick.__len__())
+        del lookForClick
         # import pdb; pdb.set_trace()
         self.assertEqual(len(diet_views_found),
                          number_of_headers + 1,
@@ -796,8 +800,12 @@ class TestDietHeaderWidgetList(unittest.TestCase):
 
         form = mainwindow.centralWidget()
         len_before = len(form.dietScrollWidgetContents.children())
+        lookForClick = QSignalSpy(form.newItemButton_2.clicked)
+        # lookForClick.spy(form.newItemButton_2.clicked)
         form.newItemButton_2.click()
         app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 500)
+        # print(lookForClick.__len__())
+        del lookForClick
         self.assertEqual(len(form.dietScrollWidgetContents.children()),
                          len_before + 1,
                          "Added no or more than 1 diet(s)")
@@ -922,6 +930,7 @@ class TestSaveDietChanges(unittest.TestCase):
             empty_view = ((child.diet_view.diet_name == "")
                           and (child.diet_view.permanent_diet is False)
                           and (child.diet_view.start_date == date(1900, 1, 1))
+                          # and (child.diet_view.start_date == None)
                           and (child.diet_view.end_date == None))
             if empty_view:
                 number_of_empty_views += 1
